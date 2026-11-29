@@ -162,7 +162,7 @@ footer p{max-width:75ch}
   <div class="bar"><button class="btn" type="submit">Send feedback</button><span class="msg" id="fbstatus">Please leave out names and other personal details. Only what you type is sent.</span></div>
  </form>
  <p><b>Please note.</b> This is a screening and practice tool, not a diagnosis. Speech recognition can miss small sound slips, so for the most careful check, choose "A listener marks slips". Talk with your child's teacher about any concerns. All passages are original.</p>
- <p>Version 3 · 28 November 2026</p>
+ <p>Version 3.1 · 28 November 2026</p>
 </div></footer>
 
 <script>
@@ -614,7 +614,7 @@ $('#file').addEventListener('change',e=>{
  setMsg('Press play and Start together, then tap each word the reader gets wrong.');
 });
 
-load('phonics');refreshMic();
+setTool('phonics');refreshMic();
 if(inClaude){
  window.claude.use('dictation').then(d=>{if(!d)return;dict=d;
   d.onPartial(({text})=>onPartial(text));d.onFinal(({text})=>onFinal(text));
