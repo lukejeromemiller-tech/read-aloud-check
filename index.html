@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read Aloud Check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Lexend:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, plain, encouraging; a tool a parent can use at the kitchen table
+   IDEA: the primary-school ruled writing sheet a reading record is done on
+   PICTURE: the passage itself, large, on ruled primer paper, words lighting up as they are read
+   COLOUR and TYPE: sunflower band, ink, tomato for slips, teal for words read well; Lexend UI, Andika passage
+   LAYOUT: band with tool tabs, settings row, the sheet, then results and session summary */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121417);--ink:light-dark(#17171a,#f1efe8);--soft:light-dark(#5b5b66,#a9a9b4);
+--sun:light-dark(#ffd23f,#2a2406);--sunink:light-dark(#17171a,#ffd23f);
+--tom:light-dark(#d9461f,#ff7a55);--teal:light-dark(#0f8b7e,#3cc9b8);
+--sheet:light-dark(#ffffff,#1a1d22);--rule:light-dark(#b9d3ee,#2c3e55);--mid:light-dark(#dbe8f6,#232f3f);--margin:light-dark(#f2a3a3,#7a3a3a);
+--line:light-dark(#e6e3da,#2a2d33);--chip:light-dark(#f4f2ec,#1e2126)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Lexend,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header.band{background:var(--sun);color:var(--sunink);padding-bottom:0}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:700;text-wrap:balance}
+.lede{margin:0 0 20px;max-width:62ch}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{font:500 16px Lexend,sans-serif;border:0;border-radius:14px 14px 0 0;padding:12px 18px;min-height:48px;background:transparent;color:inherit;cursor:pointer}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tab:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible,label.btn:focus-within{outline:3px solid var(--teal);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end;margin-bottom:16px}
+.field{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+select,textarea{font:16px Lexend,sans-serif;color:var(--ink);background:var(--sheet);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+textarea{width:100%;min-height:120px;font-family:Andika,sans-serif;font-size:18px}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{font:500 15px Lexend,sans-serif;border:0;background:transparent;color:var(--ink);padding:10px 14px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:disabled{opacity:.4;cursor:not-allowed}
+.btn{font:500 16px Lexend,sans-serif;border:0;border-radius:12px;padding:11px 20px;min-height:46px;cursor:pointer;background:var(--chip);color:var(--ink);display:inline-flex;align-items:center;gap:8px}
+.btn.go{background:var(--tom);color:#fff}.btn.stop{background:var(--ink);color:var(--bg)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.sheet{position:relative;background:var(--sheet);border-radius:6px;box-shadow:0 1px 0 var(--line),0 10px 30px -18px rgba(0,0,0,.35);
+ font:400 clamp(21px,2.7vw,31px) Andika,sans-serif;line-height:2.2em;padding:.55em 1em .9em 2.4em;
+ background-image:linear-gradient(to right,transparent 1.5em,var(--margin) 1.5em,var(--margin) calc(1.5em + 2px),transparent calc(1.5em + 2px)),
+ linear-gradient(to bottom,transparent 1.05em,var(--mid) 1.05em,var(--mid) calc(1.05em + 1px),transparent calc(1.05em + 1px),transparent 2.05em,var(--rule) 2.05em,var(--rule) 2.2em);
+ background-size:100% 100%,100% 2.2em;background-position:0 0,0 .55em}
+.sheet h2{font:700 .8em Andika,sans-serif;margin:0;line-height:2.2em}
+.ln{display:block}
+.w{border-radius:.25em;padding:0 .06em;transition:background .25s}
+.listen .w{cursor:pointer}
+.w.ok{background:color-mix(in srgb,var(--teal) 20%,transparent)}
+.w.err{background:color-mix(in srgb,var(--tom) 24%,transparent);text-decoration:underline wavy var(--tom) 2px;text-underline-offset:.2em}
+.w.omit{background:transparent;text-decoration:line-through var(--tom) 2px;opacity:.7}
+.w.cur{box-shadow:0 0 0 3px var(--sunink) inset}
+.w.unread{opacity:.38}
+/* while reading: words ahead stay dark, words already read fade back */
+.sheet.live .w.unread{opacity:1}
+.sheet.live .w.ok{background:transparent;opacity:.35}
+.sheet.live .w.cur{opacity:1}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 6px}
+.clock{font:700 22px Lexend,sans-serif;font-variant-numeric:tabular-nums;margin-left:auto}
+.msg{color:var(--soft);font-size:15px;min-height:1.5em;margin:4px 0}
+.heard{font-size:14px;color:var(--soft);overflow-wrap:anywhere}
+.hide{display:none!important}
+.ladder{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin:0 0 12px}
+.rung{text-align:center;padding:6px 0 7px;border-radius:10px;background:var(--chip);font-size:14px;line-height:1.2}
+.rung b{display:block;font-size:16px}.rung.cur{background:var(--ink);color:var(--bg)}
+.rung i{display:inline-block;width:8px;height:8px;border-radius:50%;margin:3px 1px 0;background:var(--teal)}
+.rung i.mid{background:#d9a400}.rung i.bad{background:var(--tom)}
+.steps td.n,.steps th.n{text-align:right}
+.media{width:100%;max-width:520px;margin-top:6px}
+section.out{border-top:2px solid var(--ink);margin-top:28px;padding-top:20px}
+h3{font-size:24px;line-height:1.15;margin:0 0 14px;text-wrap:balance}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;margin-bottom:22px}
+.figs div{padding:4px 16px 8px;border-left:1px solid var(--line)}.figs div:first-child{border-left:0;padding-left:0}
+.figs b{display:block;font-size:clamp(30px,4vw,42px);line-height:1.1;white-space:nowrap}
+.figs span{font-size:14px;color:var(--soft)}
+.prow{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 4.5em;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.prow small{display:block;color:var(--soft);font-size:13px}
+.track{height:14px;background:var(--chip);border-radius:7px;overflow:hidden}.track i{display:block;height:100%;background:var(--teal);border-radius:7px}
+.track i.low{background:var(--tom)}.prow em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
+.chips span{background:var(--chip);border-radius:999px;padding:5px 12px;font-size:15px}
+.chips s{color:var(--tom)}
+.cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:34px}
+.tip{background:var(--chip);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.tip p{margin:4px 0 10px}
+.q{margin:0 0 18px}.q p{font-weight:500;margin:0 0 8px}
+.q label{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:10px;min-height:44px;cursor:pointer}
+.q label:hover{background:var(--chip)}.q input{width:20px;height:20px;accent-color:var(--tom)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}td.n{text-align:right;font-variant-numeric:tabular-nums}
+footer{color:var(--soft);font-size:14px;border-top:1px solid var(--line)}
+footer p{max-width:75ch}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}.prow{grid-template-columns:minmax(0,1fr) 4em}.prow .track{grid-column:1/-1;grid-row:2}}
+@media(max-width:600px){.sheet{padding-left:2em}.clock{margin-left:0;width:100%}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.w{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+ <h1>Read Aloud Check</h1>
+ <p class="lede">A free reading check for kindergarten to Grade 8, and for adults too. Read a passage out loud to see accuracy, reading speed, understanding and which sound patterns need practice. Nothing is saved.</p>
+ <div class="tabs" role="tablist">
+  <button class="tab" role="tab" id="t-phonics" aria-selected="true">Phonics check</button>
+  <button class="tab" role="tab" id="t-level" aria-selected="false">Reading level</button>
+  <button class="tab" role="tab" id="t-own" aria-selected="false">Your own text</button>
+ </div>
+</div></header>
+
+<main class="band"><div class="wrap">
+ <div class="row">
+  <label class="field">Reader's grade
+   <select id="rgrade"><option value="0">Kindergarten</option><option value="1">Grade 1</option><option value="2">Grade 2</option><option value="3" selected>Grade 3</option><option value="4">Grade 4</option><option value="5">Grade 5</option><option value="6">Grade 6</option><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Adult</option></select></label>
+  <div class="field" id="f-mode">Reading mode
+   <div class="seg" role="group"><button id="lm-one" aria-pressed="true">One passage</button><button id="lm-adapt" aria-pressed="false">Adaptive</button></div></div>
+  <label class="field hide" id="f-dur">How long
+   <select id="dur"><option value="auto">Until the level is clear</option><option value="1">1 minute</option><option value="2">2 minutes</option><option value="3">3 minutes</option><option value="5">5 minutes</option></select></label>
+  <label class="field" id="f-pass">Passage level
+   <select id="pgrade"></select></label>
+  <div class="field">How to listen
+   <div class="seg" role="group"><button id="m-mic" aria-pressed="false">Microphone</button><button id="m-listen" aria-pressed="true">A listener marks slips</button></div></div>
+  <label class="btn hide" id="upl">Play a recording<input type="file" id="file" accept="audio/*,video/*" hidden></label>
+ </div>
+ <div id="ownbox" class="hide" style="margin-bottom:16px">
+  <label class="field" for="owntext">Paste any text: a page from a library book, a worksheet or practice words</label>
+  <textarea id="owntext">The little brown dog dug a deep hole in the garden. When Mom came outside, she saw the dog covered in mud from nose to tail.</textarea>
+  <div class="bar"><button class="btn" id="useown">Use this text</button><span class="msg" id="ownlvl"></span></div>
+ </div>
+ <div id="mediaBox"></div>
+
+ <div class="ladder hide" id="ladder" aria-label="Difficulty ladder"></div>
+ <article class="sheet" id="sheet"></article>
+ <div class="bar">
+  <button class="btn go" id="start">Start reading</button>
+  <button class="btn stop" id="stop" disabled>Done</button>
+  <button class="btn hide" id="early">They stopped early</button>
+  <button class="btn go hide" id="nextseg">Next part</button>
+  <button class="btn hide" id="hear">Hear it read</button>
+  <span class="clock" id="clock">0:00</span>
+ </div>
+ <p class="msg" id="msg">Press Start, then read the text out loud from the beginning.</p>
+ <p class="heard hide" id="heard"></p>
+
+ <section class="out hide" id="quiz"></section>
+ <section class="out hide" id="results"></section>
+ <section class="out hide" id="session"></section>
+</div></main>
+
+<footer class="band"><div class="wrap">
+ <p><b>How it works.</b> Each word is checked against what was read. Accuracy bands follow common reading-record practice: 95% or more is easy, 90–94% is just right for learning, and under 90% is too hard for now. Reading speed is compared with approximate typical mid-year rates adapted from the Hasbrouck &amp; Tindal oral reading fluency norms. Text difficulty uses the Flesch–Kincaid formula. The phonics check follows a common systematic phonics sequence, from short vowels through multisyllable words.</p>
+ <p><b>Privacy.</b> This page saves no names, recordings or results. Microphone speech is turned into text by your browser's built-in speech service while you read (Chrome and Edge send the audio to their maker's speech service; Safari uses Apple's). This site itself receives and stores nothing, and results disappear when you close the page. Feedback you choose to send goes to the site owner.</p>
+ <form name="feedback" method="POST" data-netlify="true" netlify-honeypot="bot-field" id="fb" style="margin:22px 0">
+  <input type="hidden" name="form-name" value="feedback"><input type="hidden" name="context" id="fbctx">
+  <p class="hide"><label>Leave this empty <input name="bot-field"></label></p>
+  <label class="field" for="fbmsg" style="color:var(--ink);font-size:16px"><b>Found a glitch or have an idea?</b> Tell us what happened.</label>
+  <textarea id="fbmsg" name="message" required maxlength="2000" style="min-height:90px;font-family:Lexend,sans-serif;font-size:16px;margin-top:6px"></textarea>
+  <div class="bar"><button class="btn" type="submit">Send feedback</button><span class="msg" id="fbstatus">Please leave out names and other personal details. Only what you type is sent.</span></div>
+ </form>
+ <p><b>Please note.</b> This is a screening and practice tool, not a diagnosis. Speech recognition can miss small sound slips, so for the most careful check, choose "A listener marks slips". Talk with your child's teacher about any concerns. All passages are original.</p>
+ <p>Version 3 · 28 November 2026</p>
+</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const PAT={
+ cvc:{n:'Short vowels',ex:'cat, bed, pig',pr:['map','hen','fig','log','tub','jam','wet','pin','rod','bug']},
+ dig:{n:'Digraphs',ex:'sh, ch, th, wh, ck',pr:['ship','chop','thin','when','duck','rich','path','wish','chin','back']},
+ blend:{n:'Blends',ex:'bl, st, tr, nd',pr:['frog','clap','step','trip','sled','hand','lamp','best','drum','swim']},
+ hf:{n:'Tricky sight words',ex:'said, they, was',pr:['said','they','was','come','some','were','could','because','people','again']},
+ sile:{n:'Silent e',ex:'cake, bike, home',pr:['made','time','rope','cute','game','line','note','tube','shine','plate']},
+ team:{n:'Vowel teams',ex:'ai, ee, oa, ay',pr:['rain','feet','boat','play','seat','snow','soap','tree','pain','team']},
+ rc:{n:'Bossy r',ex:'ar, or, er, ir, ur',pr:['car','fork','her','bird','turn','park','storm','shirt','hurt','corn']},
+ dip:{n:'Diphthongs',ex:'oi, oy, ou',pr:['coin','boy','out','soil','toy','loud','point','cloud','join','mouth']},
+ infl:{n:'Endings',ex:'-ed, -ing',pr:['jumped','hopping','played','running','wished','smiling','planted','baking']},
+ soft:{n:'Soft c and g',ex:'city, giant',pr:['face','city','gem','page','nice','ice','cage','huge','pencil','giraffe']},
+ cplx:{n:'Tricky spellings',ex:'kn, wr, igh, ph',pr:['knee','write','night','phone','light','knot','wrap','graph','high','wrist']},
+ multi:{n:'Long words',ex:'-tion, 3+ syllables',pr:['station','fantastic','remember','invention','important','vacation','computer','animal']}
+};
+const ORDER=['cvc','dig','blend','hf','sile','team','rc','dip','infl','soft','cplx','multi'];
+
+const PHON=[
+ ['The fat cat sat on a red mat.','cvc','fat cat sat red mat'],
+ ['Chad and Beth fed the duck a chip from the shop.','dig','chad beth duck chip shop'],
+ ['Brad slid the flat black sled past the stump.','blend','brad slid flat black sled stump'],
+ ['They said the people would come again because they were friends.','hf','they said people would come again because were'],
+ ['Jane rode her bike home to bake a cake.','sile','jane rode bike home bake cake'],
+ ['We sail the boat each day to see the green coast.','team','sail boat each day see green coast'],
+ ['The girl in the dark shirt sat on the porch by the barn.','rc','girl dark shirt porch barn'],
+ ['Roy found a coin on the couch and shouted for joy.','dip','roy found coin couch joy'],
+ ['She jumped, then kept hopping and smiling.','infl','jumped hopping smiling'],
+ ['The gentle giant ate rice in the city.','soft','gentle giant rice city'],
+ ['The knight wrote a note by the bright light of his phone.','cplx','knight wrote bright light phone'],
+ ['The fantastic actor gave a performance at the station in December.','multi','fantastic actor performance station december']
+];
+
+const PASS=[{"id": "0A", "g": 0, "f": "A", "t": "The Red Hat", "names": [], "x": "Sam has a big red hat. The hat is on the mat. A cat sat on the hat! Sam is sad. The cat ran.", "q": [["What colour is the hat?", ["Blue", "Red", "Green"], 1], ["Where did the cat sit?", ["On the hat", "In a box", "On Sam"], 0], ["How did Sam feel?", ["Happy", "Sleepy", "Sad"], 2]]}, {"id": "0B", "g": 0, "f": "B", "t": "Pip the Pup", "names": [], "x": "Pip is a pup. Pip can dig. Pip digs in the mud. Mom gets a tub. Pip gets in the tub. Now Pip is not a mud pup!", "q": [["What can Pip do?", ["Fly", "Dig", "Read"], 1], ["Where does Pip dig?", ["In the mud", "In the bed", "In the sand"], 0], ["What does Mom get?", ["A mop", "A box", "A tub"], 2]]}, {"id": "0C", "g": 0, "f": "C", "t": "The Big Bug", "names": [], "x": "I see a bug. The bug is big. It is red and black. It sits on a leaf. Can it hop? No. It can fly! Up it goes.", "q": [["What colour is the bug?", ["Red and black", "Green", "Yellow"], 0], ["Where does the bug sit?", ["On a rock", "On a leaf", "On a hat"], 1], ["What can the bug do?", ["Hop", "Swim", "Fly"], 2]]}, {"id": "1A", "g": 1, "f": "A", "t": "At the Pond", "names": [], "x": "Jen and her dad went to the pond. They took a net and a pail. Jen saw a frog sitting on a log. She crept up slowly. Splash! The frog jumped into the water. Jen did not catch the frog, but she did not mind. She had fun at the pond with her dad.", "q": [["What did Jen and her dad bring?", ["A ball and a bat", "A net and a pail", "A rod and a box"], 1], ["Where was the frog?", ["On a log", "In the pail", "Under a rock"], 0], ["How did Jen feel at the end?", ["Angry", "Scared", "Happy, even without the frog"], 2]]}, {"id": "1B", "g": 1, "f": "B", "t": "The Lost Mitten", "names": [], "x": "It was a cold day. Tom put on his hat, his coat, and his red mittens. He went out to play in the snow. He made a big snowman with a long stick nose. When he came in, Tom had only one mitten! He looked and looked. Then he saw it. The snowman had his red mitten on its stick arm.", "q": [["What colour were the mittens?", ["Blue", "Red", "Green"], 1], ["What did Tom make?", ["A snowman", "A fort", "A sled"], 0], ["Where was the lost mitten?", ["In his coat", "Under the bed", "On the snowman's arm"], 2]]}, {"id": "1C", "g": 1, "f": "C", "t": "Seeds", "names": [], "x": "Ana got a cup of dirt and three small seeds. She put the seeds in the dirt. She gave them a drink of water. She set the cup by the window in the sun. Each day, Ana looked at the cup. At first, she saw nothing. Then one day, a little green plant popped up! Ana smiled. Plants need water and sun to grow.", "q": [["How many seeds did Ana have?", ["Three", "One", "Ten"], 0], ["Where did she put the cup?", ["In a box", "By the window in the sun", "Under her bed"], 1], ["What do plants need to grow?", ["Milk and toys", "Snow and wind", "Water and sun"], 2]]}, {"id": "2A", "g": 2, "f": "A", "t": "Market Day", "names": [], "x": "Every Saturday, Marcus helps his grandma at the market. They get up early. They load the truck with boxes of carrots, beans, and eggs. At the market, Marcus sets out the baskets. He makes a sign with the prices. He likes talking to the people who stop by. One lady buys a dozen eggs every week. She always asks Marcus about school. By noon, the boxes are almost empty. Then Marcus and Grandma share a warm bun and drive home.", "q": [["When does Marcus help at the market?", ["Every Saturday", "After school", "On holidays"], 0], ["What does Marcus make?", ["A basket", "A sign with the prices", "Cinnamon buns"], 1], ["What does Marcus like to do at the market?", ["Driving the truck", "Counting money", "Talking to people"], 2]]}, {"id": "2B", "g": 2, "f": "B", "t": "The Class Pet", "names": [], "x": "Room nine has a class pet named Biscuit. Biscuit is a small brown hamster with white feet. Each week, a different student gets to be the helper. This week, it is Leo's turn. Every morning, Leo fills the water bottle. He adds seeds to the dish. On Friday, he helps the teacher clean the cage. Biscuit sleeps most of the day in a ball of paper. At night, when the school is quiet, Biscuit runs on her wheel for hours. Leo wishes he could stay late to watch her.", "q": [["What kind of animal is Biscuit?", ["A hamster", "A fish", "A rabbit"], 0], ["What does Leo do on Friday?", ["Feeds the fish", "Helps clean the cage", "Takes Biscuit home"], 1], ["When is Biscuit busiest?", ["In the morning", "At lunch", "At night"], 2]]}, {"id": "2C", "g": 2, "f": "C", "t": "Why Leaves Change", "names": [], "x": "In the fall, the leaves on many trees turn yellow, orange, and red. Do you know why? In spring and summer, leaves are full of a green colour. The green helps them make food from sunlight. When the days get short and cool, the tree stops making the green colour. As the green fades, the yellow and orange that were hiding in the leaf can be seen. Soon the leaves dry up and fall to the ground. The tree rests all winter. In the spring, new green leaves grow again.", "q": [["What does the green colour help leaves do?", ["Stay warm", "Make food from sunlight", "Fall down"], 1], ["Why can we see yellow and orange in the fall?", ["The green fades away", "The leaves get painted", "The rain changes them"], 0], ["What happens in the spring?", ["The tree loses its leaves", "The tree stops growing", "New green leaves grow"], 2]]}, {"id": "3A", "g": 3, "f": "A", "t": "The Visitor Under the Steps", "names": ["priya", "priyas"], "x": "When the snow melted, Priya noticed a small hole under the back steps. Each evening, she watched from the kitchen window. On the third night, a striped tail poked out. Then came a pointed nose. It was a skunk! Priya's brother wanted to chase it away, but Priya had a better idea. She read that skunks are mostly gentle animals. They eat insects and grubs from the lawn. They only spray when they feel scared. The family decided to leave the skunk alone until it moved on. Two weeks later, the hole was empty. The lawn had fewer beetles than ever before.", "q": [["What did Priya see first?", ["A pointed nose", "A striped tail", "Two eyes"], 1], ["Why did the family leave the skunk alone?", ["They learned skunks are gentle and only spray when scared", "They were too scared to go outside", "The skunk was stuck"], 0], ["What happened in the end?", ["The skunk had babies", "The brother chased it away", "The skunk left and the lawn had fewer beetles"], 2]]}, {"id": "3B", "g": 3, "f": "B", "t": "The Bounce Test", "names": ["nadia"], "x": "Nadia wanted to know which kind of ball bounces the highest. For her science fair project, she got a tennis ball, a basketball, a rubber ball, and a soccer ball. She dropped each one from the same height, right beside a tall measuring stick. Her friend Owen wrote down how high each ball bounced. They did every test three times to make sure the results were fair. The small rubber ball bounced the highest every time. The tennis ball came in second. Nadia made a chart to show what they found. The judges liked that she tested each ball more than once.", "q": [["What question was Nadia trying to answer?", ["Which ball bounces highest", "Which ball is heaviest", "Which ball is the most fun"], 0], ["Why did they repeat each test three times?", ["They forgot the results", "To make sure the results were fair", "The judges told them to"], 1], ["What did the judges like?", ["The colourful chart", "The rubber ball", "She tested each ball more than once"], 2]]}, {"id": "3C", "g": 3, "f": "C", "t": "Beavers at Work", "names": [], "x": "Beavers are some of nature's best builders. With their strong orange teeth, they can chew through a small tree in one night. Beavers use sticks, mud, and stones to build dams across streams. The dam holds back the water and makes a pond. In the middle of the pond, the beavers build a home called a lodge. The doors to the lodge are under the water. This helps keep the family safe from wolves and coyotes. Beaver ponds also become homes for frogs, ducks, fish, and other animals. The beaver is even a symbol of Canada.", "q": [["What do beavers use to build dams?", ["Sticks, mud and stones", "Sand and shells", "Leaves and grass only"], 0], ["Why are the lodge doors underwater?", ["To catch fish", "To stay cool", "To keep the family safe"], 2], ["Who else uses beaver ponds?", ["Only beavers", "Frogs, ducks and fish", "Bears and moose only"], 1]]}, {"id": "4A", "g": 4, "f": "A", "t": "Lights in the Sky", "names": [], "x": "On cold, clear nights in Alberta, the sky sometimes fills with ribbons of green and purple light. These are the northern lights. They begin far away, at the sun. The sun is always sending tiny charged bits out into space. When a strong burst of them reaches Earth, our planet's magnetic field guides many toward the North and South Poles. There they crash into gases high in the sky, and the gases glow. Oxygen usually makes green light. Nitrogen can make blue or purple. Alberta is fairly far north. That means people here have a better chance of seeing the lights than people farther south.", "q": [["Where do the tiny charged bits come from?", ["The moon", "The sun", "The North Pole"], 1], ["What guides them toward the poles?", ["Earth's magnetic field", "The wind", "Clouds"], 0], ["Why do people in Alberta have a good chance of seeing the lights?", ["Alberta has tall mountains", "Alberta has many cold days", "Alberta is fairly far north"], 2]]}, {"id": "4B", "g": 4, "f": "B", "t": "The Broken Kite", "names": [], "x": "Liam's grandpa had built kites as a boy. So when Liam's kite snapped in a strong gust, Grandpa did not throw it away. He spread the pieces across the kitchen table and studied them. \"The frame was too thin for prairie wind,\" he said. Together they cut new supports from thin wooden rods. They wrapped the joints with string and glued a patch over the torn cloth. Grandpa also showed Liam how to add a longer tail to keep the kite steady. The next day, the kite climbed higher than ever before. Liam realized that fixing something can feel even better than buying something new.", "q": [["Why did the kite break?", ["Liam dropped it", "The frame was too thin for the wind", "It got wet"], 1], ["What does a longer tail do?", ["Keeps the kite steady", "Makes it faster", "Makes it lighter"], 0], ["What did Liam realize?", ["Store-bought kites are best", "Grandpa should buy a new kite", "Fixing something can feel better than buying new"], 2]]}, {"id": "4C", "g": 4, "f": "C", "t": "A World in a Drop", "names": [], "x": "Scoop up one drop of pond water and look at it under a microscope. You will find a busy world! Tiny living things are swimming, spinning, and feeding. They are too small to see with your eyes alone. Some, like the paramecium, are made of just one cell. A paramecium moves by waving thousands of tiny hairs called cilia. Others, such as algae, have a green material that lets them make food from sunlight, just like plants. Bigger creatures, like water fleas, can be seen twitching through the drop. Scientists study these tiny living things because they are the base of a food chain. That food chain feeds fish, frogs, and birds.", "q": [["How does a paramecium move?", ["By waving tiny hairs called cilia", "By jumping", "By floating on bubbles"], 0], ["What can algae do?", ["Swim very fast", "Eat water fleas", "Make food from sunlight"], 2], ["Why do scientists study these tiny living things?", ["They are dangerous", "They form the base of the food chain", "They glow in the dark"], 1]]}, {"id": "5A", "g": 5, "f": "A", "t": "The Solo", "names": ["mateo", "okafor"], "x": "Mateo had practised his trumpet solo for six weeks, but on the morning of the spring concert, his hands would not stop shaking. Backstage, he peeked through the curtain at the crowded gym. Hundreds of faces stared back, or at least it felt that way. His music teacher, Ms. Okafor, noticed him pacing. Instead of telling him not to be nervous, she said something surprising. \"Nervous means your body is getting ready to do something important,\" she explained. \"Take three slow breaths and think about the first four notes. Nothing else.\" When the band began, Mateo focused only on those first notes. Before he realized it, the solo was finished, and the audience was applauding. Afterward, he admitted that the nerves had never completely disappeared. He had simply learned to play alongside them.", "q": [["How long had Mateo practised?", ["Six days", "Six weeks", "Six months"], 1], ["What did Ms. Okafor tell him to do?", ["Take slow breaths and think about the first notes", "Imagine the audience was not there", "Skip the solo"], 0], ["What did Mateo learn?", ["Nerves always go away", "Concerts should be avoided", "You can perform well even while nervous"], 2]]}, {"id": "5B", "g": 5, "f": "B", "t": "Winter Sleepers", "names": ["richardsons"], "x": "When winter comes to the prairies, food becomes hard to find and temperatures drop far below freezing. Animals survive this season in different ways. Many birds migrate south to warmer places. Other animals stay active. They grow thicker fur and search under the snow for food. A few animals avoid winter almost completely by hibernating. Richardson's ground squirrels, often called gophers, dig burrows and curl up underground. Their heartbeat slows down, their body temperature falls close to freezing, and they barely breathe. In this state, they use very little energy. They live off fat they stored during the summer. When spring returns, they wake up hungry and search for fresh green plants.", "q": [["What do many birds do in winter?", ["Hibernate", "Migrate south", "Grow thick fur"], 1], ["What happens to a hibernating ground squirrel?", ["Its heartbeat slows and its body cools", "It eats all winter", "It moves south"], 0], ["Where does it get energy while hibernating?", ["From plants under the snow", "From other animals", "From fat stored in summer"], 2]]}, {"id": "5C", "g": 5, "f": "C", "t": "The Lemonade Lesson", "names": [], "x": "Jasmine and her cousin Eli opened a lemonade stand on the busiest corner of their street. On the first day, they sold only a few cups, even though dozens of people walked past. Disappointed, they sat down to figure out what had gone wrong. Eli noticed that most people hurried by without slowing down. Their small sign was easy to miss. Jasmine pointed out that it had been a cool, cloudy morning, and nobody seemed thirsty. The next weekend, they painted a large, bright sign. They added warm apple cider to the menu and moved the table closer to the bus stop. By noon, both drinks were sold out. They learned that solving a problem begins with paying careful attention.", "q": [["Why did so few people stop on the first day?", ["The lemonade was sour", "The sign was easy to miss and it was cool out", "The stand was closed"], 1], ["What did they add to the menu?", ["Warm apple cider", "Cookies", "Hot chocolate"], 0], ["What lesson did they learn?", ["Lemonade only sells in summer", "Bigger is always better", "Solving a problem begins with paying attention"], 2]]}, {"id": "6A", "g": 6, "f": "A", "t": "The Waggle Dance", "names": [], "x": "A honeybee that finds a rich patch of flowers has an interesting problem. How can it tell thousands of sisters back at the hive where to find the food? The answer is a remarkable movement called the waggle dance. Inside the dark hive, the returning bee walks in a figure-eight pattern on the honeycomb. During the straight middle part, she shakes her body rapidly from side to side. The angle of that straight run shows the direction of the flowers compared with the sun. The length of the waggle shows the distance. A longer waggle means the food is farther away. Other bees crowd around, feeling the vibrations and smelling the flowers on her body. Scientists have decoded this language so well that they can watch a dance and find the same flowers themselves.", "q": [["What is the waggle dance for?", ["Telling other bees where food is", "Warming the hive", "Choosing a new queen"], 0], ["What shows how far away the food is?", ["How fast she walks", "How long she waggles", "Which way she faces"], 1], ["What can scientists do with the dance?", ["Make bees dance faster", "Teach bees new dances", "Watch it and find the same flowers"], 2]]}, {"id": "6B", "g": 6, "f": "B", "t": "What Happens While You Sleep", "names": [], "x": "Scientists have learned that sleep is much more than resting. While you sleep, your brain stays surprisingly active. It cycles through several stages about every ninety minutes. During deep sleep, the body repairs muscles and releases hormones that help young people grow. During REM sleep, named for the rapid eye movements that happen, most dreaming takes place. Researchers believe this stage helps the brain sort through the day and store important memories. When people do not get enough sleep, they often struggle to focus. They become grumpy and make more mistakes. For these reasons, health experts recommend that children between six and twelve years old get nine to twelve hours of sleep each night.", "q": [["What does the body do during deep sleep?", ["Repairs muscles and helps growth", "Dreams the most", "Wakes up often"], 0], ["What is REM sleep named for?", ["Restful evening minutes", "Rapid eye movements", "Remembering every moment"], 1], ["How much sleep do experts recommend for children aged six to twelve?", ["Five to seven hours", "Six hours", "Nine to twelve hours"], 2]]}, {"id": "6C", "g": 6, "f": "C", "t": "The Tryout", "names": ["aisha", "aishas"], "x": "For three summers, Aisha had watched the older girls play on the town's soccer team. This year, she was finally old enough to try out. She trained every evening, dribbling a ball through a row of plastic cones her father had set up in the backyard. On the day of the tryout, however, nothing went according to plan. Her first pass rolled straight to an opponent. Then she slipped on the wet grass during a sprint. Instead of giving up, Aisha kept talking to her teammates, cheering them on, and chasing down every loose ball. When the coach posted the team list a week later, Aisha's name was on it. Beside her name, the coach had written a short note: \"Effort and attitude cannot be taught.\"", "q": [["How did Aisha train?", ["Running laps at school", "Dribbling through cones in the backyard", "Watching videos"], 1], ["What went wrong at the tryout?", ["She passed to an opponent and slipped", "She forgot her shoes", "She arrived late"], 0], ["Why did the coach choose Aisha?", ["She scored the most goals", "Her father was the coach", "Her effort and attitude"], 2]]}, {"id": "7A", "g": 7, "f": "A", "t": "In Defence of Boredom", "names": [], "x": "Most people treat boredom as a problem to be solved right away. When a line feels too long or a car ride drags on, a phone appears. The empty space fills with videos, messages, and games. Yet a growing number of researchers suggest that boredom may serve a useful purpose. When the mind has nothing specific to focus on, it tends to wander, connecting unrelated memories and ideas. In one well-known experiment, people first completed a dull task: copying numbers from a phone book. Afterward, they came up with more creative answers on a problem-solving test than people who had not been bored. Boredom, in other words, may be a signal that pushes us to seek something new. This does not mean that every tedious afternoon is secretly valuable. Still, it may be worth resisting the urge to escape every quiet moment, because a restless mind is sometimes an inventive one.", "q": [["What is the main idea?", ["Phones cause boredom", "Boredom may have a useful purpose", "Dull tasks should be avoided"], 1], ["What happened to people who did the dull task first?", ["They gave more creative answers", "They fell asleep", "They quit the test"], 0], ["What does the author suggest?", ["Always keep busy", "Ban phones in cars", "Resist escaping every quiet moment"], 2]]}, {"id": "7B", "g": 7, "f": "B", "t": "The Machine That Spread Ideas", "names": ["johannes", "gutenberg"], "x": "Before the printing press, nearly every book in Europe was copied by hand. This slow process could take a skilled scribe months or even years. As a result, books were rare and expensive, and few people could read. In the fifteenth century, a German goldsmith named Johannes Gutenberg developed a printing press that used movable metal type. Individual letters could be arranged into pages, inked, and pressed onto paper again and again. A single workshop could now produce hundreds of copies in the time it once took to write a few. Within decades, printing shops had spread to cities across Europe. Books became cheaper, and more people learned to read. New ideas in science, religion, and politics travelled faster than ever before.", "q": [["How were most books made before the printing press?", ["Copied by hand", "Printed by machines", "Carved in stone"], 0], ["What made Gutenberg's press so useful?", ["It used paper made of gold", "Movable letters could be reused again and again", "It wrote by itself"], 1], ["What was one result of the printing press?", ["Books became rarer", "Fewer people learned to read", "Ideas spread faster than before"], 2]]}, {"id": "7C", "g": 7, "f": "C", "t": "My Grandmother's Logbook", "names": [], "x": "My grandmother kept a weathered notebook from the years she spent tending a lighthouse on the Nova Scotia coast. Each entry recorded the same basic details: the wind direction, the condition of the sea, and the ships that passed. At first, the pages seemed monotonous. They were almost identical from one day to the next. As I kept reading, however, I began to notice small, revealing moments tucked between the measurements. She described a fog so thick that she rang the warning bell through the entire night. She mentioned a fishing crew who waved their caps in thanks after she guided them safely past the rocks. Gradually, I realized that the notebook was not just a weather record. It was a quiet account of loneliness, responsibility, and courage.", "q": [["What did each entry record?", ["Recipes and letters", "The wind, the sea and passing ships", "Names of visitors"], 1], ["What did the grandmother do in the thick fog?", ["Rang the warning bell all night", "Left the lighthouse", "Called for help"], 0], ["What did the narrator come to realize?", ["The notebook was boring", "The notebook was only about weather", "The notebook told a story of loneliness, responsibility and courage"], 2]]}, {"id": "8A", "g": 8, "f": "A", "t": "How the Ocean Feeds the Forest", "names": [], "x": "Along the coast of British Columbia, towering cedar and spruce trees grow beside rivers that fill with salmon each autumn. At first glance, the connection between fish and forest seems unlikely. Yet scientists have discovered that the two are deeply intertwined. After years in the ocean, salmon return to the streams where they hatched. There they spawn, and then they die. Bears, eagles, and wolves drag many of these carcasses into the woods, eating only part of each fish. The remains decompose, releasing nitrogen and other nutrients that came from the ocean. Researchers can trace this marine nitrogen because it carries a distinctive chemical signature. Remarkably, some trees near salmon streams grow considerably faster than similar trees beside rivers without salmon. In this way, the ocean feeds the forest, one fish at a time. The decline of salmon populations threatens far more than the fish themselves.", "q": [["How do salmon nutrients reach the forest?", ["Animals carry the fish into the woods", "Floods wash them in", "People plant them"], 0], ["How can researchers trace the ocean nitrogen?", ["By its colour", "By its chemical signature", "By counting fish bones"], 1], ["Why does the decline of salmon matter beyond the fish?", ["Bears will move to the city", "Rivers will dry up", "Forests depend on the nutrients salmon bring"], 2]]}, {"id": "8B", "g": 8, "f": "B", "t": "The Power of Belief", "names": [], "x": "Medical researchers have long known that patients sometimes feel better after a treatment with no active ingredient at all. This puzzling event is called the placebo effect. It happens when a person's expectations change how their body responds. In a typical clinical trial, one group of volunteers receives the real medication. A second group receives an identical-looking pill made of sugar or starch. Often, neither the volunteers nor the researchers know who received which pill. This design is called a double-blind study. If both groups improve equally, scientists conclude that the medication itself is not causing the improvement. Interestingly, the placebo effect seems strongest for symptoms like pain and tiredness, which are closely linked to how we feel. Understanding it helps researchers separate real medical breakthroughs from the powerful influence of belief.", "q": [["What is the placebo effect?", ["A side effect of strong medicine", "When expectations change how the body responds", "A type of sugar"], 1], ["What is a double-blind study?", ["Neither the volunteers nor the researchers know who got which pill", "Patients wear blindfolds", "Two doctors check each patient"], 0], ["Why compare the two groups?", ["To save money on medicine", "To make the volunteers happy", "To tell whether the medication itself causes improvement"], 2]]}, {"id": "8C", "g": 8, "f": "C", "t": "Who Owns the Night Sky?", "names": [], "x": "For most of human history, anyone who looked up on a clear night could see thousands of stars and the pale band of the Milky Way. Today, a large share of the world's population lives under skies so bright with artificial light that the Milky Way is invisible. This light pollution is more than a nuisance for stargazers. Migrating birds often navigate by starlight, and they can become confused by brightly lit buildings. Newly hatched sea turtles may crawl toward glowing roads instead of the ocean. Some communities have responded by installing shielded streetlights that point light downward. Others protect areas as dark-sky preserves. Alberta is home to several of these preserves, including one in the Beaver Hills, east of Edmonton. Advocates argue that a dark sky should be treated as a natural resource worth conserving.", "q": [["How does light pollution affect migrating birds?", ["It helps them see", "They can become confused", "It keeps them warm"], 1], ["What have some communities done?", ["Installed shielded lights and protected dark-sky areas", "Banned all lights", "Built taller buildings"], 0], ["What is the author's main point?", ["Stars are not important", "Cities need more light", "A dark sky is a resource worth conserving"], 2]]}];
+// approximate typical mid-year words correct per minute (50th percentile), adapted from Hasbrouck & Tindal
+const NORM={1:29,2:84,3:97,4:120,5:133,6:140,7:145,8:150,9:150};
+const GNAME=g=>g==0?'Kindergarten':g==9?'Adult':'Grade '+g;
+
+const GROUPS=[['to','too','two','2'],['there','their','theyre'],['your','youre'],['hear','here'],['know','no'],['one','won','1'],['for','four','fore','4'],['right','write','rite'],['see','sea'],['by','buy','bye'],['ate','eight','8'],['blue','blew'],['knight','night'],['sail','sale'],['ms','miss','mizz','mz','mrs'],['favourite','favorite'],['practised','practiced'],['kilometres','kilometers'],['colour','color'],['defence','defense'],['realized','realised'],['whole','hole'],['tail','tale'],['weak','week'],['pail','pale'],['peek','peak'],['rode','road','rowed'],['knew','new'],['would','wood'],['through','threw'],['scent','sent','cent'],['grandma','granma','gramma'],['okay','ok'],['three','3'],['five','5'],['six','6'],['seven','7'],['nine','9'],['ten','10'],['twelve','12'],['dozen'],['ninety','90'],['third','3rd'],['fifteenth','15th'],['travelled','traveled'],['grey','gray'],['figureeight','figure8']];
+const CANON={};GROUPS.forEach(g=>g.forEach(w=>{if(!CANON[w])CANON[w]=g[0]}));
+const key=w=>{let k=w.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]/g,'');if(CANON[k])return CANON[k];
+ // Canadian and American spellings count as the same word (colour/color, centre/center, realise/realize)
+ if(k.length>5)k=k.replace(/our(s|ed|ing|ite|ites)?$/,'or$1').replace(/tre(s)?$/,'ter$1').replace(/([a-z]{3})is(e|ed|es|ing|ation)$/,'$1iz$2');
+ return k};
+const FILL=new Set(['um','uh','er','erm','hmm','ah','mm']);
+
+const HF=new Set('the,a,to,of,was,said,you,they,are,were,some,come,one,two,does,do,could,would,should,again,many,any,who,what,where,there,their,because,people,friend,friends,once,have,give,love,from,your,laugh,through,water,eye,only,other,mother,father,done,gone,live,move,put,want,very,answer,though,says,been,word,work,world,whose,both,eyes'.split(','));
+const syl=w=>{w=w.replace(/[^a-z]/g,'');if(w.length<=3)return 1;let s=(w.match(/[aeiouy]+/g)||[]).length;if(/[^l]e$/.test(w)||/es$|ed$/.test(w)&&!/[td]ed$/.test(w))s--;return Math.max(1,s)};
+function tagsOf(raw){
+ const w=raw.toLowerCase().replace(/[^a-z]/g,''),t=new Set();if(w.length<2)return [];
+ if(HF.has(w)){t.add('hf');return [...t]}
+ const n=syl(w),base=w.replace(/(ing|ed|es|s)$/,'');
+ if(/tion$|sion$|ture$/.test(w)||n>=3)t.add('multi');
+ if(/^(kn|wr|gn)|igh|ph|mb$/.test(w))t.add('cplx');
+ if(/c[eiy]/.test(w)||/(ge|dge)$/.test(w)||/g[iy]/.test(w)&&!/(gi(ve|rl|ft|ggl|ng|n$))|ing|ging/.test(w))t.add('soft');
+ if(/oi|oy|ou/.test(w)&&!/ough|our|ould/.test(w))t.add('dip');
+ if(/(ar|or|er|ir|ur)(?![aeiour])/.test(w))t.add('rc');
+ if(/ai|ay|ee|ea|oa|oe|ue|ew|oo|ow|au|aw/.test(w))t.add('team');
+ if(/[aeiou][^aeiouwxy]es?$/.test(w)&&w.length>=4&&!/[aeiou]{2}[^aeiou]e$/.test(w))t.add('sile');
+ if(/sh|ch|th|wh|ck|ng/.test(w))t.add('dig');
+ if(/^(spl|spr|scr|str|bl|br|cl|cr|dr|fl|fr|gl|gr|pl|pr|sc|sk|sl|sm|sn|sp|st|sw|tr|tw)/.test(w)||/(st|nd|mp|nt|lk|sk|ft|lt|nk|lp|pt|ct)$/.test(base))t.add('blend');
+ if(/(ed|ing)$/.test(w)&&w.length>=5)t.add('infl');
+ if(n==1&&!t.has('team')&&!t.has('rc')&&!t.has('sile')&&!t.has('dip')&&/^[^aeiou]*[aeiou][^aeiouy]+$/.test(w))t.add('cvc');
+ return [...t];
+}
+function fk(text){
+ const words=text.match(/[A-Za-z’']+/g)||[];if(!words.length)return 0;
+ const sents=Math.max(1,(text.match(/[.!?]+(\s|$)/g)||[]).length);
+ const sy=words.reduce((a,w)=>a+syl(w.toLowerCase()),0);
+ return 0.39*(words.length/sents)+11.8*(sy/words.length)-15.59;
+}
+const fkLabel=v=>v<1?'about kindergarten':v>=9?'about Grade 9 or higher':'about Grade '+Math.round(v);
+
+// ---------- state ----------
+let tool='phonics',method='listen',methodTouched=false,toks=[],lines=[],cur=null,running=false,t0=0,elapsed=0,tick=null;
+let finals=[],partial='',marks=new Set(),endIdx=null,pickEnd=false,statuses=[],said={},lastStats=null;
+const session=[];
+let dict=null,tts=null,rec=null,recBusy=false;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const inClaude=!!(window.claude&&typeof window.claude.use==='function');
+
+function tokenize(text){const out=[];text.split(/\s+/).filter(Boolean).forEach(p=>{const parts=p.split(/(?<=-)(?=[A-Za-z])/);parts.forEach(d=>{const k=key(d);if(k)out.push({d,k})})});return out}
+
+function load(kind,arg){
+ cur=null;toks=[];lines=[];
+ if(kind==='phonics'){
+  cur={kind,title:'Phonics check',q:null,names:[],grade:null};
+  PHON.forEach(([s,p,tg],li)=>{const tset=new Set(tg.split(' '));const line=[];tokenize(s).forEach(tk=>{tk.tags=tset.has(tk.k)?[p]:[];tk.line=li;line.push(toks.length);toks.push(tk)});lines.push(line)});
+ }else{
+  const P=kind==='level'?PASS.find(p=>p.id==arg):{t:'Your text',x:arg,names:[],q:null,g:null};
+  cur={kind,title:P.t,q:P.q,names:P.names||[],grade:P.g,form:P.f,text:P.x};
+  const line=[];tokenize(P.x).forEach(tk=>{tk.tags=tagsOf(tk.d);line.push(toks.length);toks.push(tk)});lines.push(line);
+ }
+ cur.text=cur.text||PHON.map(p=>p[0]).join(' ');
+ reset();render();
+}
+function render(){
+ const h=lines.map(l=>'<span class="ln">'+l.map(i=>'<span class="w" data-i="'+i+'">'+esc(toks[i].d)+'</span>').join(' ')+'</span>').join('');
+ $('#sheet').innerHTML=(cur.kind==='phonics'?'':'<h2>'+esc(cur.title)+'</h2>')+h;
+ paint();
+}
+function paint(){
+ const els=$('#sheet').querySelectorAll('.w');
+ els.forEach((el,i)=>{el.className='w'+(statuses[i]?' '+statuses[i]:'');el.title=said[i]?'Heard: '+said[i]:''});
+ $('#sheet').classList.toggle('listen',method==='listen');$('#sheet').classList.toggle('live',running);
+}
+function reset(){
+ running=false;clearInterval(tick);elapsed=0;finals=[];partial='';marks=new Set();endIdx=null;pickEnd=false;statuses=[];said={};
+ $('#clock').textContent='0:00';$('#start').disabled=false;$('#stop').disabled=true;$('#early').classList.add('hide');
+ $('#heard').classList.add('hide');$('#quiz').classList.add('hide');$('#results').classList.add('hide');
+ $('#nextseg').classList.add('hide');
+ if(cur&&cur.kind==='adapt')setMsg(method==='mic'?'Press Start and read each part out loud. The next part appears by itself: harder after a strong part, easier after a tricky one. '+durText():'Press Start as the reader begins. Tap any word they misread or skip, and press Next part when they finish each part. '+durText());
+ else setMsg(method==='mic'?'Press Start, then read the text out loud from the beginning. It stops on its own at the last word.':'Press Start as the reader begins. Tap any word they misread or skip. Tap it again to undo.');
+ if(cur&&cur.kind==='adapt'){setDur();$('#clock').textContent=$('#dur').value==='auto'?'0:00':fmt(LIMIT)}
+}
+const setMsg=t=>{$('#msg').textContent=t};
+const fmt=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+
+// ---------- alignment ----------
+function align(S,finalPass){
+ const P=toks.map(t=>t.k),n=P.length,m=S.length,names=new Set(cur.names);
+ const D=[];for(let i=0;i<=n;i++){D.push(new Int32Array(m+1));D[i][0]=i}
+ for(let j=0;j<=m;j++)D[0][j]=j;
+ const eq=(i,j)=>P[i]===S[j]||names.has(P[i])&&S[j].length>1;
+ for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){
+  const s=D[i-1][j-1]+(eq(i-1,j-1)?0:1);D[i][j]=Math.min(s,D[i-1][j]+1,D[i][j-1]+1)}
+ let best=0;for(let i=0;i<=n;i++){if(finalPass?D[i][m]<=D[best][m]:D[i][m]<D[best][m])best=i}
+ const st=new Array(n).fill('unread'),sd={};let i=best,j=m,ins=0,jEnd=null;
+ while(i>0||j>0){
+  if(i>0&&j>0&&D[i][j]===D[i-1][j-1]+(eq(i-1,j-1)?0:1)){if(jEnd==null)jEnd=j;if(eq(i-1,j-1))st[i-1]='ok';else{st[i-1]='err';sd[i-1]=S[j-1]}i--;j--}
+  else if(i>0&&D[i][j]===D[i-1][j]+1){st[i-1]='omit';i--}
+  else{ins++;j--}
+ }
+ let last=-1;st.forEach((s,k)=>{if(s==='ok'||s==='err')last=k});
+ for(let k=last+1;k<n;k++)st[k]='unread';
+ return {st,sd,ins,last,jEnd:jEnd||0};
+}
+function spoken(){return (finals.join(' ')+' '+partial).split(/\s+/).map(key).filter(k=>k&&!FILL.has(k))}
+function live(){
+ if(cur.kind==='adapt')return liveAdapt();
+ const S=spoken();$('#heard').textContent='Heard: '+(finals.join(' ')+' '+partial).trim();$('#heard').classList.remove('hide');
+ const a=align(S,false);statuses=a.st.slice();said=a.sd;
+ if(a.last+1<toks.length)statuses[a.last+1]='unread cur';
+ paint();
+ if(running&&a.last===toks.length-1&&a.st[a.last]==='ok')stop();
+}
+
+// ---------- speech ----------
+function onPartial(text){if(!running)return;partial=text||'';live()}
+function onFinal(text){if(!running)return;if(text)finals.push(text);partial='';live()}
+function startMic(){
+ if(dict){
+  dict.start().catch(e=>{const c=e&&(e.code||e.reason||e.message);micFail(c==='not_granted'?'The microphone was not allowed.':'The microphone could not start.')});
+  return true;
+ }
+ if(SR){
+  try{
+   rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang='en-CA';
+   rec.onresult=e=>{let f=[],p='';for(let k=0;k<e.results.length;k++){const r=e.results[k];if(r.isFinal)f.push(r[0].transcript);else p+=r[0].transcript}finals=f;partial=p;if(running)live()};
+   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture')micFail('The microphone is not available here.')};
+   rec.onend=()=>{if(running&&method==='mic'){try{rec.start()}catch(_){}}};
+   rec.start();return true;
+  }catch(_){micFail('Speech recognition could not start.');return false}
+ }
+ return false;
+}
+function micFail(why){
+ if(!running)return;running=false;clearInterval(tick);
+ setMethod('listen',false);reset();
+ setMsg(why+' Switched to "A listener marks slips": press Start and tap any word that is misread.');
+}
+function setMethod(m,touched){
+ if(touched)methodTouched=true;method=m;
+ $('#m-mic').setAttribute('aria-pressed',m==='mic');$('#m-listen').setAttribute('aria-pressed',m==='listen');
+ $('#upl').classList.toggle('hide',m!=='listen');
+ reset();paint();
+}
+function micAvailable(){return !!dict||(!!SR&&!inClaude)}
+function refreshMic(){
+ $('#m-mic').disabled=!micAvailable();
+ $('#m-mic').title=micAvailable()?'':'Live speech recognition works in Chrome or Edge, or in Safari when the site is hosted on its own.';
+ if(micAvailable()&&!methodTouched&&!running)setMethod('mic',false);
+}
+
+// ---------- flow ----------
+function start(){
+ reset();
+ if(cur.kind==='adapt'){setDur();A=newA();A.auto=$('#dur').value==='auto';showSeg(pickSeg(A.g))}
+ running=true;t0=performance.now();
+ if(method==='mic'){if(!startMic()){running=false;return}setMsg('Listening. Read out loud from the first word.');}
+ else setMsg('Timing. Tap any word that is misread or skipped. Press Done when they finish.');
+ $('#start').disabled=true;$('#stop').disabled=false;
+ if(cur.kind==='adapt')$('#nextseg').classList.remove('hide');else if(method==='listen')$('#early').classList.remove('hide');
+ tick=setInterval(()=>{const el=performance.now()-t0;if(cur.kind==='adapt'){$('#clock').textContent=A.auto?fmt(el):fmt(Math.max(0,LIMIT-el+999));if(el>=LIMIT&&running)stop()}else $('#clock').textContent=fmt(el)},250);
+ $('#sheet').scrollIntoView({behavior:window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'nearest'});
+}
+async function stop(){
+ if(cur.kind==='adapt')return stopAdapt();
+ if(!running)return;running=false;elapsed=performance.now()-t0;clearInterval(tick);$('#clock').textContent=fmt(elapsed);
+ $('#stop').disabled=true;$('#start').disabled=false;
+ if(method==='mic'){
+  running=true;
+  if(dict){try{await dict.stop()}catch(_){}}
+  if(rec){try{rec.onend=null;rec.stop()}catch(_){}rec=null}
+  running=false;
+  const a=align(spoken(),true);statuses=a.st;said=a.sd;cur.ins=a.ins;paint();
+  if(!spoken().length){setMsg('No speech was heard. Check the microphone and try again, or choose "A listener marks slips".');return}
+ }else{
+  statuses=toks.map((_,i)=>endIdx!=null&&i>endIdx?'unread':marks.has(i)?'err':'ok');cur.ins=0;paint();
+  if(pickEnd){setMsg('Tap the last word they read.');return}
+ }
+ $('#early').classList.add('hide');
+ finish();
+}
+function finish(){
+ const att=statuses.filter(s=>s!=='unread').length,err=statuses.filter(s=>s==='err'||s==='omit').length,ok=att-err;
+ const mins=elapsed/60000,wcpm=mins>0.05?Math.round(ok/mins):null,acc=att?ok/att:0;
+ const pat={};ORDER.forEach(p=>pat[p]={a:0,c:0});
+ toks.forEach((t,i)=>{if(statuses[i]==='unread')return;t.tags.forEach(p=>{pat[p].a++;if(statuses[i]==='ok')pat[p].c++})});
+ lastStats={att,err,ok,wcpm,acc,pat,ins:cur.ins||0,comp:null,done:att===toks.length};
+ if(cur.q&&att>0)quiz();else results();
+}
+function quiz(){
+ const z=$('#quiz');
+ z.innerHTML='<h3>Three quick questions about "'+esc(cur.title)+'"</h3><p class="msg">Answer without looking back at the text.</p>'+
+  cur.q.map((q,k)=>'<fieldset class="q" style="border:0;padding:0"><p>'+(k+1)+'. '+esc(q[0])+'</p>'+q[1].map((o,j)=>'<label><input type="radio" name="q'+k+'" value="'+j+'"> '+esc(o)+'</label>').join('')+'</fieldset>').join('')+
+  '<button class="btn go" id="qdone">See results</button> <button class="btn" id="qskip">Skip questions</button>';
+ z.classList.remove('hide');$('#results').classList.add('hide');z.scrollIntoView({block:'start'});
+}
+function band(acc){return acc>=.95?['Easy','independent level']:acc>=.9?['Just right','instructional level']:['Too hard for now','frustration level']}
+function results(){
+ const s=lastStats,r=$('#results'),rg=+$('#rgrade').value,norm=NORM[rg];
+ const rows=ORDER.filter(p=>s.pat[p].a>0).map(p=>({p,...s.pat[p],v:s.pat[p].c/s.pat[p].a}));
+ const weak=rows.filter(x=>x.v<.8).sort((a,b)=>a.v-b.v),strong=rows.filter(x=>x.v>=.9&&x.a>=2);
+ let [lvl,lvlSub]=band(s.acc);
+ if(s.comp!=null&&s.comp<2&&lvl==='Easy'){lvl='Just right';lvlSub='good decoding, check understanding'}
+ else if(s.comp!=null&&s.comp<2&&lvl==='Just right'){lvl='Too hard for now';lvlSub='understanding was low'}
+ let head;const AD=cur.kind==='adapt'?s.adapt:null;
+ const allT=AD?AD.H.flatMap(h=>h.toks):toks,allS=AD?AD.H.flatMap(h=>h.st):statuses,allD={};
+ if(AD){let o=0;AD.H.forEach(h=>{Object.entries(h.sd).forEach(([k,v])=>allD[o+ +k]=v);o+=h.toks.length})}else Object.assign(allD,said);
+ if(AD)head=AD.est>=0?'Reads comfortably at about '+GNAME(AD.est)+' level':'Still building toward Kindergarten text';
+ else if(cur.kind==='phonics')head=weak.length?'Practise next: '+weak.slice(0,2).map(x=>PAT[x.p].n.toLowerCase()).join(' and '):'Every pattern read was solid';
+ else head=GNAME(cur.grade==null?rg:cur.grade).replace('Grade','Grade')+(cur.grade==null?' reader, ':' text: ')+lvl.toLowerCase();
+ const figs=[[Math.round(s.acc*100)+'%','accuracy ('+s.ok+' of '+s.att+' words)'],[s.wcpm!=null?s.wcpm:'–','words correct per minute'+(norm?' · typical '+GNAME(rg)+' about '+norm:'')]];
+ if(s.comp!=null)figs.push([s.comp+'/3','questions right']);
+ if(AD){figs[0][1]='accuracy over '+fmt(elapsed)+' of reading';figs.unshift([AD.est>=0?GNAME(AD.est).replace('Kindergarten','K'):'Pre-K',AD.conf==='confirmed'?'level found: the next grade up was too hard':AD.conf==='top'?'top of the ladder: Grade 8 or higher':AD.conf==='below'?'estimated: every part tried was too hard, so try again with a lower grade':'time ran out while still climbing, so it may be higher: try a longer reading']);}
+ else if(cur.kind!=='phonics')figs.push([lvl,lvlSub]);
+ const errs=allT.map((t,i)=>allS[i]==='err'?'<span>'+(allD[i]?'said <s>'+esc(allD[i])+'</s> for ':'')+'<b>'+esc(t.d.replace(/[^\w’'-]/g,''))+'</b></span>':allS[i]==='omit'?'<span>skipped <b>'+esc(t.d.replace(/[^\w’'-]/g,''))+'</b></span>':'').filter(Boolean);
+ let pace='';
+ if(s.wcpm!=null&&norm){const q=s.wcpm/norm;pace=q>=1.1?'Reading speed is above typical for '+GNAME(rg)+'.':q>=.85?'Reading speed is about typical for '+GNAME(rg)+'.':'Reading speed is below typical for '+GNAME(rg)+'. Re-reading familiar text out loud builds fluency.'}
+ const tips=weak.slice(0,3).map(x=>'<div class="tip"><b>'+PAT[x.p].n+'</b> <span class="msg">('+PAT[x.p].ex+')</span><p>Practice words: '+PAT[x.p].pr.join(', ')+'</p><button class="btn" data-prac="'+x.p+'">Practise these words</button></div>').join('');
+ let next='';
+ if(AD){next='<button class="btn go" id="again">Read again</button>'+(AD.est>=0?'<button class="btn" data-go="'+AD.est+'A">Check understanding at '+GNAME(AD.est)+'</button>':'');}
+ if(cur.kind==='level'){
+  const pick=g=>{const done=new Set(session.map(x=>x.id));return (PASS.find(p=>p.g==g&&!done.has(p.id))||PASS.find(p=>p.g==g)).id};
+  const other=PASS.find(p=>p.g==cur.grade&&p.f!==cur.form&&!session.some(x=>x.id===p.id));
+  if(lvl==='Easy'&&cur.grade<8)next='<button class="btn go" data-go="'+pick(cur.grade+1)+'">Try a '+GNAME(cur.grade+1)+' passage</button>';
+  else if(lvl==='Too hard for now'&&cur.grade>0)next='<button class="btn go" data-go="'+pick(cur.grade-1)+'">Try a '+GNAME(cur.grade-1)+' passage</button>';
+  if(other)next+='<button class="btn" data-go="'+other.id+'">Another '+GNAME(cur.grade)+' passage</button>';
+ }
+ const steps=AD?'<h3 style="font-size:19px">The climb</h3><table class="stack steps"><thead><tr><th>Part</th><th>Level</th><th class="n">Accuracy</th><th class="n">Words</th><th>Next</th></tr></thead><tbody>'+AD.H.map((h,k)=>'<tr><td>'+(k+1)+'</td><td>'+GNAME(h.g)+'</td><td class="n">'+Math.round(h.acc*100)+'%</td><td class="n">'+h.att+(h.att<h.toks.length?' of '+h.toks.length:'')+'</td><td>'+(k===AD.H.length-1&&h.att<h.toks.length?'stopped here':h.att<8?'stopped here':h.dir>1?'up two levels':h.dir>0?'up a level':h.dir<-1?'down two levels':h.dir<0?'down a level':'same level')+'</td></tr>').join('')+'</tbody></table><p class="msg">Up a level at 95% or better, same level at 90–94%, down a level under 90%. Comprehension is not checked in this mode.</p>':'';
+ r.innerHTML='<h3>'+esc(head)+'</h3><div class="figs">'+figs.map(f=>'<div><b>'+esc(f[0])+'</b><span>'+esc(f[1])+'</span></div>').join('')+'</div>'+steps+
+  '<div class="cols"><div><h3 style="font-size:19px">Sound patterns</h3>'+
+  (rows.length?ORDER.map(p=>{const x=s.pat[p];if(!x.a)return cur.kind==='phonics'?'<div class="prow"><span>'+PAT[p].n+'<small>'+PAT[p].ex+'</small></span><div class="track"></div><em>not reached</em></div>':'';const v=x.c/x.a;return '<div class="prow"><span>'+PAT[p].n+'<small>'+PAT[p].ex+'</small></span><div class="track"><i class="'+(v<.8?'low':'')+'" style="width:'+Math.max(4,v*100)+'%"></i></div><em>'+x.c+'/'+x.a+'</em></div>'}).join(''):'<p class="msg">No words were read.</p>')+
+  '</div><div>'+(errs.length?'<h3 style="font-size:19px">Slips</h3><div class="chips">'+errs.join('')+'</div>':'<h3 style="font-size:19px">No slips</h3><p>Every word read was right.</p>')+
+  (s.ins?'<p class="msg">'+s.ins+' extra word'+(s.ins>1?'s were':' was')+' heard (repeats or added words). These do not count against accuracy.</p>':'')+
+  (pace?'<p>'+pace+'</p>':'')+(strong.length?'<p>Strong: '+strong.map(x=>PAT[x.p].n.toLowerCase()).join(', ')+'.</p>':'')+
+  (!s.done?'<p class="msg">The reader stopped before the end, so results cover the words read.</p>':'')+
+  tips+'<div class="bar">'+next+(AD?'':'<button class="btn" id="again">Read again</button>')+'<button class="btn" id="copy">Copy summary</button></div></div></div>';
+ r.classList.remove('hide');$('#quiz').classList.add('hide');
+ if(ttsOK()&&!AD)$('#hear').classList.remove('hide');
+ if(AD)session.push({id:null,w:'Adaptive reading, '+fmt(elapsed),g:AD.est>=0?AD.est:null,est:true,acc:s.acc,wcpm:s.wcpm,comp:null,lvl:AD.est>=0?'about '+GNAME(AD.est):'building'});else
+ session.push({id:cur.kind==='level'?PASS.find(p=>p.t===cur.title).id:null,w:cur.kind==='phonics'?'Phonics check':cur.kind==='own'?'Own text':GNAME(cur.grade)+' '+cur.form+' · '+cur.title,g:cur.grade,acc:s.acc,wcpm:s.wcpm,comp:s.comp,lvl:cur.kind==='phonics'?(weak.length?weak.length+' to practise':'solid'):lvl});
+ sessionView();r.scrollIntoView({block:'start'});
+ lastStats.summary=head+'. Accuracy '+Math.round(s.acc*100)+'%, '+(s.wcpm??'–')+' words correct per minute'+(s.comp!=null?', '+s.comp+'/3 questions':'')+'.'+(weak.length?' Practise: '+weak.map(x=>PAT[x.p].n).join(', ')+'.':'')+(errs.length?' Slips: '+allT.filter((_,i)=>allS[i]==='err'||allS[i]==='omit').map(t=>t.d.replace(/[^\w’'-]/g,'')).join(', ')+'.':'');
+}
+function sessionView(){
+ const z=$('#session');
+ const lv=session.filter(x=>x.g!=null&&(x.est||x.acc>=.9&&(x.comp==null||x.comp>=2))).reduce((m,x)=>Math.max(m,x.g),-1);
+ z.innerHTML='<h3>This session'+(lv>=0?': reading comfortably at '+GNAME(lv)+' level':'')+'</h3><table class="stack"><thead><tr><th>Reading</th><th>Accuracy</th><th>Words per minute</th><th>Questions</th><th>Result</th></tr></thead><tbody>'+
+  session.map(x=>'<tr><td>'+esc(x.w)+'</td><td class="n">'+Math.round(x.acc*100)+'%</td><td class="n">'+(x.wcpm??'–')+'</td><td class="n">'+(x.comp==null?'':x.comp+'/3')+'</td><td>'+esc(x.lvl)+'</td></tr>').join('')+'</tbody></table><p class="msg">Cleared when you close this page.</p>';
+ z.classList.remove('hide');
+}
+function ttsOK(){return !!tts||'speechSynthesis' in window}
+function hear(){
+ const text=cur.kind==='phonics'?PHON.map(p=>p[0]).join(' '):cur.text;
+ if(tts){tts.speak(text.slice(0,2000),{rate:.9}).catch(()=>{});return}
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-CA';u.rate=.9;speechSynthesis.speak(u)}catch(_){}
+}
+
+// ---------- adaptive one-minute ladder ----------
+let LIMIT=60000,levelMode='one',A=null;
+const MAXAUTO=300000,MINAUTO=60000;
+const durText=()=>{const v=$('#dur').value;return v==='auto'?'It stops once the level is clear, usually in two to four minutes.':'It stops after '+(v==='1'?'one minute':v+' minutes')+'.'};
+function setDur(){const v=$('#dur').value;LIMIT=v==='auto'?MAXAUTO:+v*60000}
+// level from all parts read: highest grade whose pooled accuracy is 90% or better
+function estimateLevel(H){
+ const scored=H.filter(h=>h.att>=8),byG={};
+ scored.forEach(h=>{(byG[h.g]=byG[h.g]||{a:0,e:0});byG[h.g].a+=h.att;byG[h.g].e+=h.err});
+ const pooled=g=>byG[g]?(byG[g].a-byG[g].e)/byG[g].a:null;
+ const gs=Object.keys(byG).map(Number),passed=gs.filter(g=>pooled(g)>=.9),failed=gs.filter(g=>pooled(g)<.9);
+ let est=passed.length?Math.max(...passed):failed.length?Math.min(...failed)-1:-1,conf;
+ if(!passed.length&&failed.length)conf=est>=0?'below':'building';
+ else conf=est>=8?'top':failed.some(g=>g>est)?'confirmed':'climbing';
+ // clear = enough words at the level and, above it, enough words that were too hard
+ const words=g=>byG[g]?byG[g].a:0;
+ const clear=(est>=0&&words(est)>=50&&(est>=8||words(est+1)>=40&&pooled(est+1)<.9))||(est<0&&words(0)>=50);
+ return {est,conf,byG,clear};
+}
+const SEGS=[];
+PASS.forEach(p=>{
+ const sents=(p.x.replace(/\bMs\./g,'Ms§').match(/[^.!?]+[.!?]+["”]?/g)||[p.x]).map(x=>x.replace(/Ms§/g,'Ms.').trim());
+ const tw=[12,18,24,28,32,34,36,38,40][p.g];let c=[],n=0,k=0,mine=[];
+ const push=()=>{const sg={id:p.id+'-'+(k++),g:p.g,names:p.names,text:c.join(' ')};SEGS.push(sg);mine.push(sg);c=[];n=0};
+ sents.forEach(x=>{c.push(x);n+=x.split(/\s+/).length;if(n>=tw)push()});
+ if(c.length){if(n<tw/2&&mine.length)mine[mine.length-1].text+=' '+c.join(' ');else push()}
+});
+function newA(){const rg=+$('#rgrade').value;return {g:Math.max(0,Math.min(8,rg-1)),used:new Set(),hist:[],sIdx:0,seg:null,stopping:false}}
+function pickSeg(g){let c=SEGS.filter(x=>x.g===g&&!A.used.has(x.id));if(!c.length)c=SEGS.filter(x=>x.g===g);const sg=c[Math.floor(Math.random()*c.length)];A.used.add(sg.id);return sg}
+function showSeg(sg){
+ A.seg=sg;cur.names=sg.names;cur.text=sg.text;cur.title='Part '+(A.hist.length+1);
+ toks=[];const line=[];tokenize(sg.text).forEach(tk=>{tk.tags=tagsOf(tk.d);line.push(toks.length);toks.push(tk)});lines=[line];
+ statuses=[];said={};marks=new Set();endIdx=null;render();ladder();
+}
+function ladder(){
+ const L=$('#ladder');if(!A){L.innerHTML='';return}
+ L.innerHTML=[0,1,2,3,4,5,6,7,8].map(g=>'<span class="rung'+(g===A.g?' cur':'')+'"><b>'+(g?g:'K')+'</b>'+A.hist.filter(h=>h.g===g&&h.att>=8).map(h=>'<i class="'+(h.acc>=.95?'':h.acc>=.9?'mid':'bad')+'"></i>').join('')+'</span>').join('');
+}
+function loadAdapt(){cur={kind:'adapt',title:'Part 1',q:null,names:[],grade:null,text:''};A=newA();reset();showSeg(pickSeg(A.g))}
+function setLevelMode(m){
+ levelMode=m;$('#lm-one').setAttribute('aria-pressed',m==='one');$('#lm-adapt').setAttribute('aria-pressed',m==='adapt');
+ setTool('level');
+}
+function recordSeg(st,sd){
+ const att=st.filter(x=>x!=='unread').length,err=st.filter(x=>x==='err'||x==='omit').length,acc=att?(att-err)/att:0;
+ let dir=att<8?0:acc>=.95?1:acc>=.9?0:-1;
+ const prev=A.hist.filter(h=>h.dir!==0);const turned=prev.some((h,k)=>k>0&&Math.sign(h.dir)!==Math.sign(prev[k-1].dir))||(prev.length&&dir&&Math.sign(dir)!==Math.sign(prev[prev.length-1].dir));
+ if(!turned&&acc<.8&&att>=8)dir*=2;
+ A.hist.push({g:A.g,id:A.seg.id,toks:toks.slice(),st:st.slice(),sd:{...sd},att,err,acc,dir});ladder();
+}
+function advance(){
+ if(A.auto&&running&&performance.now()-t0>=MINAUTO&&estimateLevel(A.hist).clear)return endAuto();
+ const h=A.hist[A.hist.length-1];A.g=Math.max(0,Math.min(8,A.g+h.dir));showSeg(pickSeg(A.g))}
+function liveAdapt(){
+ if(!running||A.stopping)return;
+ const all=(finals.join(' ')+' '+partial).trim().split(/\s+/);$('#heard').textContent='Heard: '+all.slice(-14).join(' ');$('#heard').classList.remove('hide');
+ const S=spoken().slice(A.sIdx),a=align(S,false);statuses=a.st.slice();said=a.sd;
+ if(a.last+1<toks.length)statuses[a.last+1]='unread cur';paint();
+ if(a.last===toks.length-1){nextPartMic();return}
+ // last word skipped or not heard: move on after a two-second pause near the end
+ clearTimeout(A.stall);if(a.last>=toks.length-3){const id=A.seg.id;A.stall=setTimeout(()=>{if(running&&!A.stopping&&A.seg.id===id)nextPartMic()},2000)}
+ if(running&&performance.now()-t0>=LIMIT)stop();
+}
+function nextPartMic(){
+ clearTimeout(A.stall);const S=spoken();const f=align(S.slice(A.sIdx),true);
+ A.sIdx=f.last===toks.length-1?A.sIdx+f.jEnd:S.length;recordSeg(f.st,f.sd);advance();
+ if(running&&performance.now()-t0>=LIMIT)stop();
+}
+async function stopAdapt(){
+ if(!running||A.stopping)return;A.stopping=true;clearTimeout(A.stall);elapsed=Math.min(performance.now()-t0,LIMIT);clearInterval(tick);
+ $('#stop').disabled=true;$('#start').disabled=false;$('#nextseg').classList.add('hide');
+ if(method==='mic'){
+  if(dict){try{await dict.stop()}catch(_){}}
+  if(rec){try{rec.onend=null;rec.stop()}catch(_){}rec=null}
+  running=false;const f=align(spoken().slice(A.sIdx),true);statuses=f.st;said=f.sd;paint();recordSeg(f.st,f.sd);finishAdapt();
+ }else{running=false;pickEnd=true;setMsg((elapsed>=LIMIT?"Time's up. ":'')+'Tap the last word they read.')}
+}
+async function endAuto(){
+ A.stopping=true;clearTimeout(A.stall);elapsed=performance.now()-t0;clearInterval(tick);
+ $('#stop').disabled=true;$('#start').disabled=false;$('#nextseg').classList.add('hide');
+ if(method==='mic'){if(dict){try{await dict.stop()}catch(_){}}if(rec){try{rec.onend=null;rec.stop()}catch(_){}rec=null}}
+ running=false;finishAdapt();
+}
+function finishAdapt(){
+ const H=A.hist.filter(h=>h.att>0);
+ const att=H.reduce((a,h)=>a+h.att,0),err=H.reduce((a,h)=>a+h.err,0),ok=att-err,mins=elapsed/60000;
+ const pat={};ORDER.forEach(p=>pat[p]={a:0,c:0});
+ H.forEach(h=>h.toks.forEach((t,i)=>{if(h.st[i]==='unread')return;t.tags.forEach(p=>{pat[p].a++;if(h.st[i]==='ok')pat[p].c++})}));
+ const {est,conf}=estimateLevel(H);
+ lastStats={att,err,ok,wcpm:mins>0.05?Math.round(ok/mins):null,acc:att?ok/att:0,pat,ins:0,comp:null,done:true,adapt:{est,conf,H}};
+ setMsg('Done. Results are below.');results();
+}
+$('#dur').addEventListener('change',()=>{if(!running&&cur.kind==='adapt')reset()});
+$('#lm-one').addEventListener('click',()=>{if(!running)setLevelMode('one')});
+$('#lm-adapt').addEventListener('click',()=>{if(!running)setLevelMode('adapt')});
+$('#nextseg').addEventListener('click',()=>{if(!running||cur.kind!=='adapt')return;if(method==='mic')return nextPartMic();const st=toks.map((_,k)=>marks.has(k)?'err':'ok');recordSeg(st,{});advance()});
+
+// ---------- tabs and controls ----------
+function setTool(t){
+ tool=t;['phonics','level','own'].forEach(x=>$('#t-'+x).setAttribute('aria-selected',x===t));
+ $('#f-mode').classList.toggle('hide',t!=='level');$('#f-pass').classList.toggle('hide',t!=='level'||levelMode==='adapt');$('#f-dur').classList.toggle('hide',!(t==='level'&&levelMode==='adapt'));$('#ladder').classList.toggle('hide',!(t==='level'&&levelMode==='adapt'));$('#ownbox').classList.toggle('hide',t!=='own');
+ $('#hear').classList.toggle('hide',!(t==='own'&&ttsOK()));
+ if(t==='phonics')load('phonics');else if(t==='level'){if(levelMode==='adapt')loadAdapt();else load('level',$('#pgrade').value)}else useOwn();
+}
+function useOwn(){
+ const txt=$('#owntext').value.trim().slice(0,3000)||'Type or paste some text above.';
+ load('own',txt);const v=fk(txt);$('#ownlvl').textContent='Text difficulty: '+fkLabel(v)+' (Flesch–Kincaid).';
+}
+$('#pgrade').innerHTML=[...new Set(PASS.map(p=>p.g))].map(g=>'<optgroup label="'+GNAME(g)+'">'+PASS.filter(p=>p.g==g).map(p=>'<option value="'+p.id+'">'+GNAME(g)+' '+p.f+': '+esc(p.t)+'</option>').join('')+'</optgroup>').join('');
+$('#pgrade').value='3A';
+$('#rgrade').addEventListener('change',()=>{if(tool==='level'&&levelMode==='adapt'){if(!running)loadAdapt();return}if(tool==='level'){const g=Math.min(8,+$('#rgrade').value);$('#pgrade').value=g+'A';load('level',g+'A')}});
+$('#pgrade').addEventListener('change',()=>load('level',$('#pgrade').value));
+$('#t-phonics').addEventListener('click',()=>setTool('phonics'));
+$('#t-level').addEventListener('click',()=>setTool('level'));
+$('#t-own').addEventListener('click',()=>setTool('own'));
+$('#useown').addEventListener('click',useOwn);
+$('#m-mic').addEventListener('click',()=>{if(!running)setMethod('mic',true)});
+$('#m-listen').addEventListener('click',()=>{if(!running)setMethod('listen',true)});
+$('#start').addEventListener('click',start);
+$('#stop').addEventListener('click',stop);
+$('#hear').addEventListener('click',hear);
+$('#early').addEventListener('click',()=>{pickEnd=true;setMsg('Tap the last word they read.');if(!running){stop()}});
+$('#sheet').addEventListener('click',e=>{
+ const w=e.target.closest('.w');if(!w||method!=='listen')return;const i=+w.dataset.i;
+ if(pickEnd&&cur.kind==='adapt'){endIdx=i;pickEnd=false;statuses=toks.map((_,k)=>k>endIdx?'unread':marks.has(k)?'err':'ok');paint();recordSeg(statuses,{});finishAdapt();return}
+ if(pickEnd){endIdx=i;pickEnd=false;if(running){stop()}else{statuses=toks.map((_,k)=>k>endIdx?'unread':marks.has(k)?'err':'ok');paint();$('#early').classList.add('hide');finish()}return}
+ if(!running&&statuses.length)return;
+ marks.has(i)?marks.delete(i):marks.add(i);statuses=toks.map((_,k)=>marks.has(k)?'err':'');paint();
+});
+$('#quiz').addEventListener('click',e=>{
+ if(e.target.id==='qdone'){let c=0;cur.q.forEach((q,k)=>{const v=document.querySelector('input[name=q'+k+']:checked');if(v&&+v.value===q[2])c++});lastStats.comp=c;results()}
+ if(e.target.id==='qskip')results();
+});
+$('#results').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.prac){$('#owntext').value=PAT[b.dataset.prac].pr.join(' ');setTool('own')}
+ if(b.dataset.go&&levelMode==='adapt'){$('#pgrade').value=b.dataset.go;setLevelMode('one');$('#sheet').scrollIntoView({block:'center'});return}
+ if(b.dataset.go){$('#pgrade').value=b.dataset.go;load('level',b.dataset.go);$('#sheet').scrollIntoView({block:'center'})}
+ if(b.id==='again'&&cur.kind==='adapt'){loadAdapt();$('#sheet').scrollIntoView({block:'center'});return}
+ if(b.id==='again'){reset();paint();$('#sheet').scrollIntoView({block:'center'})}
+ if(b.id==='copy'){navigator.clipboard.writeText(lastStats.summary).then(()=>{b.textContent='Copied'}).catch(()=>{b.textContent='Copy not allowed here'})}
+});
+$('#fb').addEventListener('submit',e=>{
+ e.preventDefault();const f=e.target,st=$('#fbstatus');
+ $('#fbctx').value=[tool,levelMode,method,cur&&cur.title,navigator.userAgent.slice(0,160)].join(' | ');
+ st.textContent='Sending…';
+ fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f)).toString()})
+  .then(r=>{if(!r.ok)throw 0;f.reset();st.textContent='Thank you. Your feedback was sent.'})
+  .catch(()=>{st.textContent='Sorry, feedback could not be sent from here.'});
+});
+$('#file').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);const v=f.type.startsWith('video');
+ $('#mediaBox').innerHTML=v?'<video class="media" controls src="'+u+'"></video>':'<audio class="media" controls src="'+u+'"></audio>';
+ setMsg('Press play and Start together, then tap each word the reader gets wrong.');
+});
+
+load('phonics');refreshMic();
+if(inClaude){
+ window.claude.use('dictation').then(d=>{if(!d)return;dict=d;
+  d.onPartial(({text})=>onPartial(text));d.onFinal(({text})=>onFinal(text));
+  d.onState(({state,reason})=>{if(state==='idle'&&running&&method==='mic'&&reason!=='stopped')setMsg('Listening paused ('+reason+'). Press Done to see results.')});
+  refreshMic()}).catch(()=>{});
+ window.claude.use('tts').then(t=>{if(t)tts=t}).catch(()=>{});
+}
+}
+</script>
+</body>
+</html>
